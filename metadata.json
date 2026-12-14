@@ -1,0 +1,6 @@
+{
+  "name": "TRACENEST",
+  "description": "AI-powered Product Safety, Recall Intelligence, and Personal Inventory Management Platform.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

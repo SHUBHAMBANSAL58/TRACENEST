@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#030610" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23080E1D'/%3E%3Cpath d='M16 4l9 4v7c0 6.2-3.9 10.9-9 13-5.1-2.1-9-6.8-9-13V8l9-4z' fill='none' stroke='%2335DFFF' stroke-width='2.2'/%3E%3Cpath d='M12.5 16.2l2.4 2.4 4.8-5.1' fill='none' stroke='%2339D6A3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <title>TRACENEST — Know What You Own. Know What Could Put It at Risk.</title>
+    <meta name="description" content="Maintain verifiable records of your products, inspect deterministic safety recall matches, and monitor warranty timelines with TRACENEST." />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:site_name" content="TRACENEST" />
+    <meta property="og:title" content="TRACENEST — Product Safety & Recall Intelligence" />
+    <meta property="og:description" content="Maintain verifiable records of your products, monitor official recall notices, and inspect deterministic safety matches." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="TRACENEST — Product Safety & Recall Intelligence" />
+    <meta name="twitter:description" content="Maintain verifiable records of your products, monitor official recall notices, and inspect deterministic safety matches." />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "TRACENEST",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "All",
+        "description": "AI-powered Product Safety, Recall Intelligence, and Personal Inventory Management Platform.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('tracenest_theme');
+          var theme = saved === 'light' ? 'arctic_light' : saved === 'dark' ? 'infinity_dark' : (saved || 'infinity_dark');
+          var isLight = theme === 'arctic_light' || theme === 'professional_neutral';
+          document.documentElement.classList.toggle('dark', !isLight);
+          document.documentElement.dataset.theme = theme;
+          var env = localStorage.getItem('tracenest_environment_preset') || 'aurora';
+          if (env === 'engineering') env = 'quantum';
+          if (env === 'obsidian') env = 'minimal';
+          document.documentElement.dataset.env = env;
+          var density = localStorage.getItem('tracenest_ui_density') || 'comfortable';
+          document.documentElement.dataset.density = density;
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
+  </head>
+  <body class="bg-[var(--tn-bg)] text-[var(--tn-text-primary)] antialiased selection:bg-cyan-500/25 selection:text-cyan-200 transition-colors duration-200">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

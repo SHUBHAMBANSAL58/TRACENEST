@@ -1,0 +1,1068 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email == 'bansalshubham182@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    function isReviewerOrAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['reviewer', 'admin']
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidStringList(listVal, maxItems) {
+      return listVal is list
+        && listVal.size() <= maxItems
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 120));
+    }
+
+    function isValidShareSettings(data) {
+      return !('shareSettings' in data) || (
+        data.shareSettings is map
+        && data.shareSettings.keys().hasOnly([
+          'showModelNumber', 'showBatchNumber', 'showWarrantyStatus',
+          'showSafetyStatus', 'showCategoryAndRoom'
+        ])
+        && data.shareSettings.showModelNumber is bool
+        && data.shareSettings.showBatchNumber is bool
+        && data.shareSettings.showWarrantyStatus is bool
+        && data.shareSettings.showSafetyStatus is bool
+        && data.shareSettings.showCategoryAndRoom is bool
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isValidString(data.displayName, 1, 100)
+        && data.role in ['consumer', 'reviewer', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'emailAlertsEnabled', 'inAppAlertsEnabled', 'warrantyReminderDays', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'emailAlertsEnabled', 'inAppAlertsEnabled', 'warrantyReminderDays',
+          'phoneNumber', 'smsAlertsEnabled', 'emailDigestEnabled', 'slackWebhookUrl', 'discordWebhookUrl',
+          'updatedAt'
+        ])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isValidString(data.email, 3, 254)
+        && data.emailAlertsEnabled is bool
+        && data.inAppAlertsEnabled is bool
+        && data.warrantyReminderDays is number
+        && data.warrantyReminderDays >= 1
+        && data.warrantyReminderDays <= 365
+        && isValidOptionalString(data, 'phoneNumber', 24)
+        && (!('smsAlertsEnabled' in data) || data.smsAlertsEnabled is bool)
+        && (!('emailDigestEnabled' in data) || data.emailDigestEnabled is bool)
+        && isValidOptionalString(data, 'slackWebhookUrl', 500)
+        && isValidOptionalString(data, 'discordWebhookUrl', 500)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data, userId, productId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'brand', 'category', 'alertSubscription', 'highestMatchStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'brand', 'manufacturer', 'category',
+          'collectionName', 'roomLocation', 'barcode',
+          'modelNumber', 'serialNumber', 'batchNumber', 'lotNumber',
+          'purchaseDate', 'purchasePrice', 'estimatedReplacementValue', 'insuredValue',
+          'currency', 'seller',
+          'warrantyProvider', 'warrantyStartDate', 'warrantyExpiryDate',
+          'maintenanceIntervalDays', 'nextMaintenanceDate', 'expiryDate',
+          'notes', 'imageUrl', 'alertSubscription', 'passportShareId', 'shareSettings',
+          'lastCheckedAt', 'highestMatchStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.id == productId
+        && data.ownerId == userId
+        && isValidString(data.name, 1, 160)
+        && isValidString(data.brand, 1, 120)
+        && isValidOptionalString(data, 'manufacturer', 120)
+        && data.category in [
+          'Electronics', 'Electrical appliances', 'Food products',
+          'Household products', 'Personal care', 'Toys',
+          'Automotive products', 'Other categories'
+        ]
+        && isValidOptionalString(data, 'collectionName', 80)
+        && isValidOptionalString(data, 'roomLocation', 80)
+        && isValidOptionalString(data, 'barcode', 64)
+        && isValidOptionalString(data, 'modelNumber', 100)
+        && isValidOptionalString(data, 'serialNumber', 100)
+        && isValidOptionalString(data, 'batchNumber', 100)
+        && isValidOptionalString(data, 'lotNumber', 100)
+        && isValidOptionalString(data, 'purchaseDate', 32)
+        && isValidOptionalString(data, 'purchasePrice', 32)
+        && isValidOptionalString(data, 'estimatedReplacementValue', 32)
+        && isValidOptionalString(data, 'insuredValue', 32)
+        && isValidOptionalString(data, 'currency', 12)
+        && isValidOptionalString(data, 'seller', 120)
+        && isValidOptionalString(data, 'warrantyProvider', 120)
+        && isValidOptionalString(data, 'warrantyStartDate', 32)
+        && isValidOptionalString(data, 'warrantyExpiryDate', 32)
+        && (!('maintenanceIntervalDays' in data) || (data.maintenanceIntervalDays is number && data.maintenanceIntervalDays >= 7 && data.maintenanceIntervalDays <= 3650))
+        && isValidOptionalString(data, 'nextMaintenanceDate', 32)
+        && isValidOptionalString(data, 'expiryDate', 32)
+        && isValidOptionalString(data, 'notes', 1000)
+        && isValidOptionalString(data, 'imageUrl', 500)
+        && isValidOptionalString(data, 'passportShareId', 128)
+        && isValidShareSettings(data)
+        && data.alertSubscription is bool
+        && data.highestMatchStatus in ['confirmed_match', 'potential_match', 'no_match']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLifecycleEvent(data, userId, eventId) {
+      return data.keys().hasAll(['id', 'ownerId', 'productId', 'stage', 'title', 'description', 'eventDate', 'provenance', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'productId', 'stage', 'title', 'description',
+          'eventDate', 'provenance', 'providerName', 'cost', 'createdAt'
+        ])
+        && data.id == eventId
+        && data.ownerId == userId
+        && isValidId(data.productId)
+        && data.stage in ['PURCHASE', 'REGISTRATION', 'WARRANTY', 'MAINTENANCE', 'REPAIR', 'SAFETY_MONITORING', 'RESOLUTION', 'DISPOSAL']
+        && isValidString(data.title, 2, 160)
+        && isValidString(data.description, 1, 1000)
+        && isValidString(data.eventDate, 4, 32)
+        && isValidString(data.provenance, 2, 64)
+        && isValidOptionalString(data, 'providerName', 120)
+        && isValidOptionalString(data, 'cost', 32)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRecallAction(data, userId, actionId) {
+      return data.keys().hasAll(['id', 'ownerId', 'productId', 'noticeId', 'stage', 'outcome', 'notes', 'updatedAt', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'productId', 'noticeId', 'stage', 'outcome',
+          'notes', 'referenceNumber', 'updatedAt', 'createdAt'
+        ])
+        && data.id == actionId
+        && data.ownerId == userId
+        && isValidId(data.productId)
+        && isValidId(data.noticeId)
+        && data.stage in ['ALERT_RECEIVED', 'NOTICE_REVIEWED', 'PRODUCT_IDENTIFIED', 'MANUFACTURER_CONTACTED', 'ACTION_REQUESTED', 'RESOLUTION_RECORDED']
+        && data.outcome in ['pending', 'repair_requested', 'replacement_requested', 'refund_requested', 'manufacturer_contacted', 'product_returned', 'information_requested', 'no_further_action']
+        && isValidString(data.notes, 0, 1000)
+        && isValidOptionalString(data, 'referenceNumber', 80)
+        && data.updatedAt is timestamp
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPublicPassport(data, shareId) {
+      return data.keys().hasAll(['shareId', 'productId', 'ownerId', 'name', 'brand', 'category', 'updatedAt'])
+        && data.keys().hasOnly([
+          'shareId', 'productId', 'ownerId', 'name', 'brand', 'manufacturer',
+          'category', 'collectionName', 'roomLocation', 'modelNumber', 'batchNumber',
+          'warrantyStatusLabel', 'warrantyExpiryDate', 'highestMatchStatus', 'imageUrl', 'updatedAt'
+        ])
+        && data.shareId == shareId
+        && isValidString(shareId, 6, 128)
+        && isValidId(data.productId)
+        && isValidId(data.ownerId)
+        && isValidString(data.name, 1, 160)
+        && isValidString(data.brand, 1, 120)
+        && isValidOptionalString(data, 'manufacturer', 120)
+        && isValidString(data.category, 2, 80)
+        && isValidOptionalString(data, 'collectionName', 80)
+        && isValidOptionalString(data, 'roomLocation', 80)
+        && isValidOptionalString(data, 'modelNumber', 100)
+        && isValidOptionalString(data, 'batchNumber', 100)
+        && isValidOptionalString(data, 'warrantyStatusLabel', 160)
+        && isValidOptionalString(data, 'warrantyExpiryDate', 32)
+        && isValidOptionalString(data, 'highestMatchStatus', 32)
+        && isValidOptionalString(data, 'imageUrl', 500)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRecallNotice(data, noticeId) {
+      return data.keys().hasAll([
+        'id', 'noticeCode', 'title', 'productName', 'brand', 'category',
+        'affectedModels', 'affectedBatches', 'affectedSerialRanges',
+        'issuingAuthority', 'publicationDate', 'sourceUrl',
+        'officialDescription', 'recommendedAction', 'status',
+        'verificationStatus', 'isSeedData', 'createdByUid', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'noticeCode', 'title', 'productName', 'brand', 'manufacturer',
+          'category', 'affectedModels', 'affectedBatches', 'affectedSerialRanges',
+          'issuingAuthority', 'publicationDate', 'sourceUrl', 'evidenceNotes',
+          'officialDescription', 'recommendedAction', 'status',
+          'verificationStatus', 'isSeedData', 'createdByUid', 'verifiedByUid',
+          'lastReviewedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == noticeId
+        && isValidString(data.noticeCode, 3, 64)
+        && isValidString(data.title, 4, 200)
+        && isValidString(data.productName, 2, 160)
+        && isValidString(data.brand, 1, 120)
+        && isValidOptionalString(data, 'manufacturer', 120)
+        && isValidString(data.category, 2, 80)
+        && isValidStringList(data.affectedModels, 25)
+        && isValidStringList(data.affectedBatches, 25)
+        && isValidStringList(data.affectedSerialRanges, 25)
+        && isValidString(data.issuingAuthority, 2, 160)
+        && isValidString(data.publicationDate, 4, 32)
+        && isValidString(data.sourceUrl, 8, 500)
+        && isValidOptionalString(data, 'evidenceNotes', 2000)
+        && isValidString(data.officialDescription, 10, 4000)
+        && isValidString(data.recommendedAction, 5, 2000)
+        && data.status in ['draft', 'pending_verification', 'verified', 'published', 'withdrawn', 'rejected']
+        && data.verificationStatus in ['pending', 'verified', 'rejected']
+        && data.isSeedData is bool
+        && isValidString(data.createdByUid, 1, 128)
+        && isValidOptionalString(data, 'verifiedByUid', 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOfficialSource(data, sourceId) {
+      return data.keys().hasAll(['id', 'name', 'shortCode', 'jurisdiction', 'officialUrl', 'ingestionMode', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'shortCode', 'jurisdiction', 'officialUrl', 'ingestionMode', 'lastSyncedAt', 'updatedAt'])
+        && data.id == sourceId
+        && isValidString(data.name, 2, 160)
+        && isValidString(data.shortCode, 2, 32)
+        && isValidString(data.jurisdiction, 2, 80)
+        && isValidString(data.officialUrl, 8, 500)
+        && data.ingestionMode in ['manual_import', 'verified_feed']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProductMatch(data, userId, matchId) {
+      return data.keys().hasAll(['id', 'ownerId', 'productId', 'noticeId', 'matchStatus', 'matchingRule', 'matchingIdentifiers', 'evidence', 'algorithmVersion', 'evaluatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'productId', 'noticeId', 'matchStatus', 'matchingRule', 'matchingIdentifiers', 'evidence', 'algorithmVersion', 'evaluatedAt'])
+        && data.id == matchId
+        && data.ownerId == userId
+        && isValidId(data.productId)
+        && isValidId(data.noticeId)
+        && data.matchStatus in ['confirmed_match', 'potential_match', 'no_match']
+        && isValidString(data.matchingRule, 2, 120)
+        && isValidStringList(data.matchingIdentifiers, 15)
+        && isValidString(data.evidence, 2, 1000)
+        && isValidString(data.algorithmVersion, 2, 32)
+        && data.evaluatedAt is timestamp;
+    }
+
+    function isValidNotification(data, userId, notificationId) {
+      return data.keys().hasAll(['id', 'ownerId', 'productId', 'noticeId', 'dedupeKey', 'matchStatus', 'title', 'message', 'deliveryChannel', 'deliveryStatus', 'isRead', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'productId', 'noticeId', 'dedupeKey', 'matchStatus', 'title', 'message', 'deliveryChannel', 'deliveryStatus', 'isRead', 'createdAt', 'updatedAt'])
+        && data.id == notificationId
+        && data.ownerId == userId
+        && isValidId(data.productId)
+        && isValidId(data.noticeId)
+        && isValidString(data.dedupeKey, 3, 200)
+        && data.matchStatus in ['confirmed_match', 'potential_match', 'warranty_expiring']
+        && isValidString(data.title, 2, 200)
+        && isValidString(data.message, 2, 1000)
+        && data.deliveryChannel in ['in_app', 'email_and_in_app']
+        && data.deliveryStatus in ['delivered', 'pending_email', 'failed']
+        && data.isRead is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data, logId) {
+      return data.keys().hasAll(['id', 'actorUid', 'action', 'targetType', 'targetId', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['id', 'actorUid', 'action', 'targetType', 'targetId', 'summary', 'createdAt'])
+        && data.id == logId
+        && data.actorUid == request.auth.uid
+        && isValidString(data.action, 2, 80)
+        && isValidString(data.targetType, 2, 64)
+        && isValidString(data.targetId, 1, 128)
+        && isValidString(data.summary, 2, 500)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCyberPassport(data, userId, cyberId) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'productId', 'productName', 'brand', 'firmwareVersion',
+        'sbomFormat', 'components', 'dependencies', 'advisories', 'updateHistory',
+        'reviewStatus', 'provenance', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'productId', 'productName', 'brand', 'firmwareVersion',
+          'osOrRuntime', 'supportEndDate', 'sbomFormat', 'sbomDocumentTitle',
+          'components', 'dependencies', 'advisories', 'updateHistory',
+          'reviewStatus', 'reviewerNotes', 'reviewedByUid', 'provenance',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == cyberId
+        && data.ownerId == userId
+        && isValidId(data.productId)
+        && isValidString(data.productName, 1, 160)
+        && isValidString(data.brand, 1, 120)
+        && isValidString(data.firmwareVersion, 1, 80)
+        && isValidOptionalString(data, 'osOrRuntime', 120)
+        && isValidOptionalString(data, 'supportEndDate', 32)
+        && data.sbomFormat in ['manual', 'cyclonedx_json', 'spdx_json']
+        && isValidOptionalString(data, 'sbomDocumentTitle', 200)
+        && data.components is list && data.components.size() <= 200
+        && data.dependencies is list && data.dependencies.size() <= 200
+        && data.advisories is list && data.advisories.size() <= 100
+        && data.updateHistory is list && data.updateHistory.size() <= 100
+        && data.reviewStatus in ['pending_review', 'verified', 'rejected']
+        && isValidOptionalString(data, 'reviewerNotes', 1000)
+        && isValidOptionalString(data, 'reviewedByUid', 128)
+        && isValidString(data.provenance, 2, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRegulatorySource(data, sourceId) {
+      return data.keys().hasAll(['id', 'name', 'shortCode', 'jurisdiction', 'officialUrl', 'coverageNotes', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'shortCode', 'jurisdiction', 'officialUrl', 'coverageNotes', 'updatedAt'])
+        && data.id == sourceId
+        && isValidString(data.name, 2, 160)
+        && isValidString(data.shortCode, 2, 32)
+        && isValidString(data.jurisdiction, 2, 80)
+        && isValidString(data.officialUrl, 8, 500)
+        && isValidString(data.coverageNotes, 2, 1000)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRegulatoryDocument(data, docId) {
+      return data.keys().hasAll([
+        'id', 'regCode', 'title', 'sourceId', 'sourceName', 'jurisdiction',
+        'applicableCategories', 'status', 'currentVersion', 'versions', 'updatedAt', 'createdAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'regCode', 'title', 'sourceId', 'sourceName', 'jurisdiction',
+          'applicableCategories', 'status', 'currentVersion', 'versions',
+          'reviewerUid', 'approvedAt', 'updatedAt', 'createdAt'
+        ])
+        && data.id == docId
+        && isValidString(data.regCode, 2, 64)
+        && isValidString(data.title, 4, 200)
+        && isValidId(data.sourceId)
+        && isValidString(data.sourceName, 2, 160)
+        && isValidString(data.jurisdiction, 2, 80)
+        && isValidStringList(data.applicableCategories, 12)
+        && data.status in ['draft', 'under_review', 'approved', 'superseded']
+        && isValidString(data.currentVersion, 1, 32)
+        && data.versions is list && data.versions.size() >= 1 && data.versions.size() <= 50
+        && isValidOptionalString(data, 'reviewerUid', 128)
+        && data.updatedAt is timestamp
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRegulatoryObligation(data, userId, obId) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'documentId', 'regCode', 'title', 'category',
+        'dueDate', 'status', 'evidenceNotes', 'updatedAt', 'createdAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'documentId', 'regCode', 'title', 'category',
+          'dueDate', 'status', 'evidenceNotes', 'assigneeLabel', 'updatedAt', 'createdAt'
+        ])
+        && data.id == obId
+        && data.ownerId == userId
+        && isValidId(data.documentId)
+        && isValidString(data.regCode, 2, 64)
+        && isValidString(data.title, 2, 200)
+        && isValidString(data.category, 2, 80)
+        && isValidString(data.dueDate, 4, 32)
+        && data.status in ['not_started', 'in_progress', 'evidence_ready', 'approved']
+        && isValidString(data.evidenceNotes, 0, 2000)
+        && isValidOptionalString(data, 'assigneeLabel', 120)
+        && data.updatedAt is timestamp
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRequirement(data, userId, reqId) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'productId', 'reqCode', 'title', 'description',
+        'reqType', 'status', 'priority', 'linkedBomIds', 'provenance', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'productId', 'reqCode', 'title', 'description',
+          'reqType', 'status', 'priority', 'linkedRegDocId', 'linkedBomIds',
+          'testEvidenceRef', 'reviewerUid', 'reviewerNotes', 'provenance',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == reqId
+        && data.ownerId == userId
+        && isValidId(data.productId)
+        && isValidString(data.reqCode, 2, 64)
+        && isValidString(data.title, 2, 200)
+        && isValidString(data.description, 2, 2000)
+        && data.reqType in ['safety', 'cyber', 'regulatory', 'functional', 'reliability']
+        && data.status in ['draft', 'in_review', 'approved', 'superseded']
+        && data.priority in ['critical', 'high', 'standard']
+        && isValidOptionalString(data, 'linkedRegDocId', 128)
+        && isValidStringList(data.linkedBomIds, 50)
+        && isValidOptionalString(data, 'testEvidenceRef', 300)
+        && isValidOptionalString(data, 'reviewerUid', 128)
+        && isValidOptionalString(data, 'reviewerNotes', 1000)
+        && isValidString(data.provenance, 2, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBomNode(data, userId, bomId) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'productId', 'partNumber', 'revision', 'name',
+        'nodeType', 'quantity', 'unit', 'lifecycleState', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'productId', 'parentId', 'partNumber', 'revision',
+          'name', 'nodeType', 'quantity', 'unit', 'supplierName',
+          'lifecycleState', 'cyberComponentId', 'specNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.id == bomId
+        && data.ownerId == userId
+        && isValidId(data.productId)
+        && isValidOptionalString(data, 'parentId', 128)
+        && isValidString(data.partNumber, 1, 80)
+        && isValidString(data.revision, 1, 24)
+        && isValidString(data.name, 1, 160)
+        && data.nodeType in ['assembly', 'subassembly', 'component', 'firmware', 'packaging']
+        && data.quantity is number && data.quantity > 0 && data.quantity <= 100000
+        && isValidString(data.unit, 1, 24)
+        && isValidOptionalString(data, 'supplierName', 120)
+        && data.lifecycleState in ['active', 'nrnd', 'eol', 'single_source_risk']
+        && isValidOptionalString(data, 'cyberComponentId', 128)
+        && isValidOptionalString(data, 'specNotes', 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEngineeringChangeOrder(data, userId, ecoId) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'productId', 'ecoNumber', 'title', 'reason',
+        'severity', 'status', 'targetBomIds', 'targetRequirementIds',
+        'impactSummary', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'productId', 'ecoNumber', 'title', 'reason',
+          'severity', 'status', 'targetBomIds', 'targetRequirementIds',
+          'impactSummary', 'reviewerUid', 'reviewerNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.id == ecoId
+        && data.ownerId == userId
+        && isValidId(data.productId)
+        && isValidString(data.ecoNumber, 2, 64)
+        && isValidString(data.title, 2, 200)
+        && isValidString(data.reason, 2, 2000)
+        && data.severity in ['major', 'minor', 'safety_critical']
+        && data.status in ['draft', 'impact_analyzed', 'approved', 'implemented', 'rejected']
+        && isValidStringList(data.targetBomIds, 50)
+        && isValidStringList(data.targetRequirementIds, 50)
+        && isValidString(data.impactSummary, 1, 2000)
+        && isValidOptionalString(data, 'reviewerUid', 128)
+        && isValidOptionalString(data, 'reviewerNotes', 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAiWorkspaceRecord(data, userId, recordId) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'recordType', 'title', 'summary', 'payloadJson', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'recordType', 'title', 'summary', 'payloadJson', 'createdAt', 'updatedAt'
+        ])
+        && data.id == recordId
+        && data.ownerId == userId
+        && data.recordType in ['decision', 'deep_research', 'document_analysis', 'map_hub', 'semantic_search', 'creative_asset']
+        && isValidString(data.title, 2, 200)
+        && isValidString(data.summary, 1, 2000)
+      && isValidString(data.payloadJson, 2, 25000)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidComplianceAuditEntry(data, userId, logId) {
+      return data.keys().hasAll(['id', 'ownerId', 'actorUid', 'eventType', 'summary', 'timestamp'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'actorUid', 'eventType', 'productId',
+          'productName', 'batchOrLot', 'itemCount', 'summary', 'timestamp'
+        ])
+        && data.id == logId
+        && data.ownerId == userId
+        && data.actorUid == request.auth.uid
+        && data.eventType in ['batch_import', 'product_created', 'product_modified', 'product_deleted', 'recall_check', 'alert_dispatched']
+        && isValidOptionalString(data, 'productId', 128)
+        && isValidOptionalString(data, 'productName', 160)
+        && isValidOptionalString(data, 'batchOrLot', 100)
+        && (!('itemCount' in data) || (data.itemCount is number && data.itemCount >= 0 && data.itemCount <= 500))
+        && isValidString(data.summary, 2, 500)
+        && data.timestamp is timestamp;
+    }
+
+    function isValidEvidenceRecord(data, userId, evidenceId) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'productId', 'title', 'docType', 'verificationState',
+        'sha256Digest', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'productId', 'title', 'docType', 'verificationState',
+          'fileName', 'mimeType', 'fileSizeBytes', 'sha256Digest', 'sourceUrl',
+          'issuerName', 'issuedAt', 'expiresAt', 'notes',
+          'reviewerUid', 'reviewerNotes', 'verifiedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == evidenceId
+        && data.ownerId == userId
+        && isValidId(data.productId)
+        && isValidString(data.title, 2, 200)
+        && data.docType in [
+          'test_lab_report', 'conformity_declaration', 'warranty_receipt',
+          'manual_spec', 'safety_certificate', 'inspection_photo', 'other'
+        ]
+        && data.verificationState in ['uploaded_unverified', 'under_review', 'human_verified', 'rejected']
+        && isValidOptionalString(data, 'fileName', 240)
+        && isValidOptionalString(data, 'mimeType', 120)
+        && (!('fileSizeBytes' in data) || (data.fileSizeBytes is number && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 100000000))
+        && data.sha256Digest is string && data.sha256Digest.size() == 64 && data.sha256Digest.matches('^[a-fA-F0-9]{64}$')
+        && isValidOptionalString(data, 'sourceUrl', 500)
+        && isValidOptionalString(data, 'issuerName', 160)
+        && isValidOptionalString(data, 'issuedAt', 32)
+        && isValidOptionalString(data, 'expiresAt', 32)
+        && isValidOptionalString(data, 'notes', 2000)
+        && isValidOptionalString(data, 'reviewerUid', 128)
+        && isValidOptionalString(data, 'reviewerNotes', 1000)
+        && isValidOptionalString(data, 'verifiedAt', 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() && resource.data.uid is string;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'consumer' || isBootstrappedAdmin());
+      allow update: if isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+          || (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'updatedAt']))
+        );
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(docId)
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId)
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'email', 'emailAlertsEnabled', 'inAppAlertsEnabled', 'warrantyReminderDays',
+            'phoneNumber', 'smsAlertsEnabled', 'emailDigestEnabled', 'slackWebhookUrl', 'discordWebhookUrl',
+            'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      match /products/{productId} {
+        allow get: if isValidId(userId) && isValidId(productId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(productId)
+          && isOwner(userId)
+          && isValidProduct(incoming(), userId, productId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(productId)
+          && isOwner(userId)
+          && isValidProduct(incoming(), userId, productId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'brand', 'manufacturer', 'category', 'collectionName', 'roomLocation',
+            'barcode', 'modelNumber', 'serialNumber', 'batchNumber', 'lotNumber',
+            'purchaseDate', 'purchasePrice', 'estimatedReplacementValue', 'insuredValue',
+            'currency', 'seller',
+            'warrantyProvider', 'warrantyStartDate', 'warrantyExpiryDate',
+            'maintenanceIntervalDays', 'nextMaintenanceDate', 'expiryDate',
+            'notes', 'imageUrl', 'alertSubscription', 'passportShareId', 'shareSettings',
+            'lastCheckedAt', 'highestMatchStatus', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(productId) && isOwner(userId);
+      }
+
+      match /lifecycleEvents/{eventId} {
+        allow get: if isValidId(userId) && isValidId(eventId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(eventId)
+          && isOwner(userId)
+          && isValidLifecycleEvent(incoming(), userId, eventId)
+          && exists(/databases/$(database)/documents/users/$(userId)/products/$(incoming().productId))
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(eventId) && isOwner(userId);
+      }
+
+      match /recallActions/{actionId} {
+        allow get: if isValidId(userId) && isValidId(actionId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(actionId)
+          && isOwner(userId)
+          && isValidRecallAction(incoming(), userId, actionId)
+          && exists(/databases/$(database)/documents/users/$(userId)/products/$(incoming().productId))
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(actionId)
+          && isOwner(userId)
+          && isValidRecallAction(incoming(), userId, actionId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().productId == existing().productId
+          && incoming().noticeId == existing().noticeId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['stage', 'outcome', 'notes', 'referenceNumber', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(actionId) && isOwner(userId);
+      }
+
+      match /matches/{matchId} {
+        allow get: if isValidId(userId) && isValidId(matchId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(matchId)
+          && isOwner(userId)
+          && isValidProductMatch(incoming(), userId, matchId)
+          && exists(/databases/$(database)/documents/users/$(userId)/products/$(incoming().productId))
+          && incoming().evaluatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(matchId)
+          && isOwner(userId)
+          && isValidProductMatch(incoming(), userId, matchId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().productId == existing().productId
+          && incoming().noticeId == existing().noticeId
+          && incoming().evaluatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'matchStatus', 'matchingRule', 'matchingIdentifiers', 'evidence', 'algorithmVersion', 'evaluatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(matchId) && isOwner(userId);
+      }
+
+      match /notifications/{notificationId} {
+        allow get: if isValidId(userId) && isValidId(notificationId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(notificationId)
+          && (isOwner(userId) || isAdmin())
+          && isValidNotification(incoming(), userId, notificationId)
+          && exists(/databases/$(database)/documents/users/$(userId)/products/$(incoming().productId))
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(notificationId)
+          && isOwner(userId)
+          && isValidNotification(incoming(), userId, notificationId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().dedupeKey == existing().dedupeKey
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(notificationId) && isOwner(userId);
+      }
+
+      match /cyberPassports/{cyberId} {
+        allow get: if isValidId(userId) && isValidId(cyberId) && (isOwner(userId) || isReviewerOrAdmin());
+        allow list: if (isOwner(userId) || isReviewerOrAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(cyberId)
+          && isOwner(userId)
+          && isValidCyberPassport(incoming(), userId, cyberId)
+          && exists(/databases/$(database)/documents/users/$(userId)/products/$(incoming().productId))
+          && incoming().reviewStatus == 'pending_review'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(cyberId)
+          && isValidCyberPassport(incoming(), userId, cyberId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().productId == existing().productId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (isOwner(userId)
+              && incoming().reviewStatus == 'pending_review'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'firmwareVersion', 'osOrRuntime', 'supportEndDate', 'sbomFormat',
+                'sbomDocumentTitle', 'components', 'dependencies', 'advisories',
+                'updateHistory', 'reviewStatus', 'updatedAt'
+              ]))
+            || (isReviewerOrAdmin()
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'reviewStatus', 'reviewerNotes', 'reviewedByUid', 'updatedAt'
+              ]))
+          );
+        allow delete: if isValidId(userId) && isValidId(cyberId) && isOwner(userId);
+      }
+
+      match /regulatoryObligations/{obId} {
+        allow get: if isValidId(userId) && isValidId(obId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(obId)
+          && isOwner(userId)
+          && isValidRegulatoryObligation(incoming(), userId, obId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(obId)
+          && isOwner(userId)
+          && isValidRegulatoryObligation(incoming(), userId, obId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().documentId == existing().documentId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'dueDate', 'status', 'evidenceNotes', 'assigneeLabel', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(obId) && isOwner(userId);
+      }
+
+      match /requirements/{reqId} {
+        allow get: if isValidId(userId) && isValidId(reqId) && (isOwner(userId) || isReviewerOrAdmin());
+        allow list: if (isOwner(userId) || isReviewerOrAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(reqId)
+          && isOwner(userId)
+          && isValidRequirement(incoming(), userId, reqId)
+          && exists(/databases/$(database)/documents/users/$(userId)/products/$(incoming().productId))
+          && incoming().status in ['draft', 'in_review']
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(reqId)
+          && isValidRequirement(incoming(), userId, reqId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().productId == existing().productId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (isOwner(userId)
+              && incoming().status in ['draft', 'in_review']
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'description', 'reqType', 'status', 'priority',
+                'linkedRegDocId', 'linkedBomIds', 'testEvidenceRef', 'updatedAt'
+              ]))
+            || (isReviewerOrAdmin()
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'reviewerUid', 'reviewerNotes', 'updatedAt'
+              ]))
+          );
+        allow delete: if isValidId(userId) && isValidId(reqId) && isOwner(userId);
+      }
+
+      match /bomNodes/{bomId} {
+        allow get: if isValidId(userId) && isValidId(bomId) && (isOwner(userId) || isReviewerOrAdmin());
+        allow list: if (isOwner(userId) || isReviewerOrAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(bomId)
+          && isOwner(userId)
+          && isValidBomNode(incoming(), userId, bomId)
+          && exists(/databases/$(database)/documents/users/$(userId)/products/$(incoming().productId))
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(bomId)
+          && isOwner(userId)
+          && isValidBomNode(incoming(), userId, bomId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().productId == existing().productId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'parentId', 'partNumber', 'revision', 'name', 'nodeType',
+            'quantity', 'unit', 'supplierName', 'lifecycleState',
+            'cyberComponentId', 'specNotes', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(bomId) && isOwner(userId);
+      }
+
+      match /engineeringChanges/{ecoId} {
+        allow get: if isValidId(userId) && isValidId(ecoId) && (isOwner(userId) || isReviewerOrAdmin());
+        allow list: if (isOwner(userId) || isReviewerOrAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(ecoId)
+          && isOwner(userId)
+          && isValidEngineeringChangeOrder(incoming(), userId, ecoId)
+          && exists(/databases/$(database)/documents/users/$(userId)/products/$(incoming().productId))
+          && incoming().status in ['draft', 'impact_analyzed']
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(ecoId)
+          && isValidEngineeringChangeOrder(incoming(), userId, ecoId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().productId == existing().productId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (isOwner(userId)
+              && existing().status in ['draft', 'impact_analyzed']
+              && incoming().status in ['draft', 'impact_analyzed']
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'reason', 'severity', 'status',
+                'targetBomIds', 'targetRequirementIds', 'impactSummary', 'updatedAt'
+              ]))
+            || (isReviewerOrAdmin()
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'reviewerUid', 'reviewerNotes', 'updatedAt'
+              ]))
+          );
+        allow delete: if isValidId(userId) && isValidId(ecoId) && isOwner(userId);
+      }
+
+      match /aiWorkspaceRecords/{recordId} {
+        allow get: if isValidId(userId) && isValidId(recordId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(recordId)
+          && isOwner(userId)
+          && isValidAiWorkspaceRecord(incoming(), userId, recordId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(recordId)
+          && isOwner(userId)
+          && isValidAiWorkspaceRecord(incoming(), userId, recordId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().recordType == existing().recordType
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summary', 'payloadJson', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(recordId) && isOwner(userId);
+      }
+
+      match /complianceAuditLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && (isOwner(userId) || isReviewerOrAdmin());
+        allow list: if (isOwner(userId) || isReviewerOrAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(logId)
+          && isOwner(userId)
+          && isValidComplianceAuditEntry(incoming(), userId, logId)
+          && incoming().timestamp == request.time;
+        allow update, delete: if false;
+      }
+
+      match /evidenceRecords/{evidenceId} {
+        allow get: if isValidId(userId) && isValidId(evidenceId) && (isOwner(userId) || isReviewerOrAdmin());
+        allow list: if (isOwner(userId) || isReviewerOrAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(evidenceId)
+          && isOwner(userId)
+          && isValidEvidenceRecord(incoming(), userId, evidenceId)
+          && exists(/databases/$(database)/documents/users/$(userId)/products/$(incoming().productId))
+          && incoming().verificationState == 'uploaded_unverified'
+          && !('reviewerUid' in incoming())
+          && !('verifiedAt' in incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(evidenceId)
+          && isValidEvidenceRecord(incoming(), userId, evidenceId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().productId == existing().productId
+          && incoming().sha256Digest == existing().sha256Digest
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (isOwner(userId)
+              && existing().verificationState in ['uploaded_unverified', 'under_review', 'rejected']
+              && incoming().verificationState in ['uploaded_unverified', 'under_review']
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'docType', 'sourceUrl', 'issuerName', 'issuedAt',
+                'expiresAt', 'notes', 'verificationState', 'updatedAt'
+              ]))
+            || (isReviewerOrAdmin()
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'verificationState', 'reviewerUid', 'reviewerNotes', 'verifiedAt', 'updatedAt'
+              ]))
+          );
+        allow delete: if isValidId(userId) && isValidId(evidenceId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    match /publicPassports/{shareId} {
+      allow get: if isValidId(shareId) && resource.data.shareId == shareId;
+      allow list: if false;
+      allow create: if isValidId(shareId)
+        && isOwner(incoming().ownerId)
+        && isValidPublicPassport(incoming(), shareId)
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid)/products/$(incoming().productId))
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(shareId)
+        && isOwner(existing().ownerId)
+        && isOwner(incoming().ownerId)
+        && isValidPublicPassport(incoming(), shareId)
+        && incoming().shareId == existing().shareId
+        && incoming().productId == existing().productId
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(shareId) && isOwner(existing().ownerId);
+    }
+
+    match /notices/{noticeId} {
+      allow get: if isValidId(noticeId)
+        && (existing().status == 'published' || isReviewerOrAdmin());
+      allow list: if resource.data.status == 'published' || isReviewerOrAdmin();
+      allow create: if isValidId(noticeId)
+        && isReviewerOrAdmin()
+        && isValidRecallNotice(incoming(), noticeId)
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().status in ['draft', 'pending_verification'] || isAdmin());
+      allow update: if isValidId(noticeId)
+        && isReviewerOrAdmin()
+        && isValidRecallNotice(incoming(), noticeId)
+        && incoming().id == existing().id
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'noticeCode', 'title', 'productName', 'brand', 'manufacturer',
+            'category', 'affectedModels', 'affectedBatches', 'affectedSerialRanges',
+            'issuingAuthority', 'publicationDate', 'sourceUrl', 'evidenceNotes',
+            'officialDescription', 'recommendedAction', 'status', 'verificationStatus',
+            'verifiedByUid', 'lastReviewedAt', 'updatedAt'
+          ]))
+          || (existing().status in ['draft', 'pending_verification']
+            && incoming().status in ['draft', 'pending_verification', 'verified', 'rejected']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'productName', 'brand', 'manufacturer', 'category',
+              'affectedModels', 'affectedBatches', 'affectedSerialRanges',
+              'issuingAuthority', 'publicationDate', 'sourceUrl', 'evidenceNotes',
+              'officialDescription', 'recommendedAction', 'status', 'verificationStatus',
+              'verifiedByUid', 'lastReviewedAt', 'updatedAt'
+            ]))
+        );
+      allow delete: if isValidId(noticeId) && isAdmin() && existing().status == 'draft';
+    }
+
+    match /sources/{sourceId} {
+      allow get: if isValidId(sourceId) && resource.data.id == sourceId;
+      allow list: if resource.data.shortCode is string;
+      allow create: if isValidId(sourceId)
+        && isAdmin()
+        && isValidOfficialSource(incoming(), sourceId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(sourceId)
+        && isAdmin()
+        && isValidOfficialSource(incoming(), sourceId)
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /auditLogs/{logId} {
+      allow get: if isReviewerOrAdmin() && isValidId(logId);
+      allow list: if isReviewerOrAdmin() && resource.data.actorUid is string;
+      allow create: if isValidId(logId)
+        && isReviewerOrAdmin()
+        && isValidAuditLog(incoming(), logId)
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /regulatorySources/{sourceId} {
+      allow get: if isValidId(sourceId) && resource.data.id == sourceId;
+      allow list: if resource.data.shortCode is string;
+      allow create: if isValidId(sourceId)
+        && isAdmin()
+        && isValidRegulatorySource(incoming(), sourceId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(sourceId)
+        && isAdmin()
+        && isValidRegulatorySource(incoming(), sourceId)
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /regulatoryDocuments/{docId} {
+      allow get: if isValidId(docId)
+        && (existing().status == 'approved' || isReviewerOrAdmin());
+      allow list: if resource.data.status == 'approved' || isReviewerOrAdmin();
+      allow create: if isValidId(docId)
+        && isReviewerOrAdmin()
+        && isValidRegulatoryDocument(incoming(), docId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().status in ['draft', 'under_review'] || isAdmin());
+      allow update: if isValidId(docId)
+        && isReviewerOrAdmin()
+        && isValidRegulatoryDocument(incoming(), docId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'applicableCategories', 'status', 'currentVersion',
+          'versions', 'reviewerUid', 'approvedAt', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}

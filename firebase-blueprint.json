@@ -1,0 +1,585 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "User workspace account metadata with non-PII display profile and locked role.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["consumer", "reviewer", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII and notification preferences for a single user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "emailAlertsEnabled": { "type": "boolean" },
+        "inAppAlertsEnabled": { "type": "boolean" },
+        "warrantyReminderDays": { "type": "number" },
+        "phoneNumber": { "type": "string", "maxLength": 24 },
+        "smsAlertsEnabled": { "type": "boolean" },
+        "emailDigestEnabled": { "type": "boolean" },
+        "slackWebhookUrl": { "type": "string", "maxLength": 500 },
+        "discordWebhookUrl": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "emailAlertsEnabled", "inAppAlertsEnabled", "warrantyReminderDays", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Personal product record registered in a user's Vault.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "manufacturer": { "type": "string", "maxLength": 120 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Electronics",
+            "Electrical appliances",
+            "Food products",
+            "Household products",
+            "Personal care",
+            "Toys",
+            "Automotive products",
+            "Other categories"
+          ]
+        },
+        "collectionName": { "type": "string", "maxLength": 80 },
+        "roomLocation": { "type": "string", "maxLength": 80 },
+        "barcode": { "type": "string", "maxLength": 64 },
+        "modelNumber": { "type": "string", "maxLength": 100 },
+        "serialNumber": { "type": "string", "maxLength": 100 },
+        "batchNumber": { "type": "string", "maxLength": 100 },
+        "lotNumber": { "type": "string", "maxLength": 100 },
+        "purchaseDate": { "type": "string", "maxLength": 32 },
+        "purchasePrice": { "type": "string", "maxLength": 32 },
+        "estimatedReplacementValue": { "type": "string", "maxLength": 32 },
+        "insuredValue": { "type": "string", "maxLength": 32 },
+        "currency": { "type": "string", "maxLength": 12 },
+        "seller": { "type": "string", "maxLength": 120 },
+        "warrantyProvider": { "type": "string", "maxLength": 120 },
+        "warrantyStartDate": { "type": "string", "maxLength": 32 },
+        "warrantyExpiryDate": { "type": "string", "maxLength": 32 },
+        "maintenanceIntervalDays": { "type": "number" },
+        "nextMaintenanceDate": { "type": "string", "maxLength": 32 },
+        "expiryDate": { "type": "string", "maxLength": 32 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "alertSubscription": { "type": "boolean" },
+        "passportShareId": { "type": "string", "maxLength": 128 },
+        "shareSettings": { "type": "object" },
+        "lastCheckedAt": { "type": "string", "format": "date-time" },
+        "highestMatchStatus": { "type": "string", "enum": ["confirmed_match", "potential_match", "no_match"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "brand", "category", "alertSubscription", "highestMatchStatus", "createdAt", "updatedAt"]
+    },
+    "ProductLifecycleEvent": {
+      "title": "ProductLifecycleEvent",
+      "description": "Chronological ownership, maintenance, repair, safety, and warranty event for a registered product.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "stage": { "type": "string", "enum": ["PURCHASE", "REGISTRATION", "WARRANTY", "MAINTENANCE", "REPAIR", "SAFETY_MONITORING", "RESOLUTION", "DISPOSAL"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "eventDate": { "type": "string", "maxLength": 32 },
+        "provenance": { "type": "string", "maxLength": 64 },
+        "providerName": { "type": "string", "maxLength": 120 },
+        "cost": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "productId", "stage", "title", "description", "eventDate", "provenance", "createdAt"]
+    },
+    "RecallActionRecord": {
+      "title": "RecallActionRecord",
+      "description": "Private consumer resolution workflow tracking for a matched recall notice.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "noticeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "stage": { "type": "string", "enum": ["ALERT_RECEIVED", "NOTICE_REVIEWED", "PRODUCT_IDENTIFIED", "MANUFACTURER_CONTACTED", "ACTION_REQUESTED", "RESOLUTION_RECORDED"] },
+        "outcome": { "type": "string", "enum": ["pending", "repair_requested", "replacement_requested", "refund_requested", "manufacturer_contacted", "product_returned", "information_requested", "no_further_action"] },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "referenceNumber": { "type": "string", "maxLength": 80 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "productId", "noticeId", "stage", "outcome", "notes", "updatedAt", "createdAt"]
+    },
+    "PublicProductPassport": {
+      "title": "PublicProductPassport",
+      "description": "Owner-consented, privacy-sanitized QR passport view without private serial numbers, purchase prices, or seller PII.",
+      "type": "object",
+      "properties": {
+        "shareId": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "manufacturer": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 80 },
+        "collectionName": { "type": "string", "maxLength": 80 },
+        "roomLocation": { "type": "string", "maxLength": 80 },
+        "modelNumber": { "type": "string", "maxLength": 100 },
+        "batchNumber": { "type": "string", "maxLength": 100 },
+        "warrantyStatusLabel": { "type": "string", "maxLength": 160 },
+        "warrantyExpiryDate": { "type": "string", "maxLength": 32 },
+        "highestMatchStatus": { "type": "string", "enum": ["confirmed_match", "potential_match", "no_match"] },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shareId", "productId", "ownerId", "name", "brand", "category", "updatedAt"]
+    },
+    "RecallNotice": {
+      "title": "RecallNotice",
+      "description": "Product safety or recall notice managed through verification before publication.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "noticeCode": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "title": { "type": "string", "minLength": 4, "maxLength": 200 },
+        "productName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "manufacturer": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "affectedModels": { "type": "array" },
+        "affectedBatches": { "type": "array" },
+        "affectedSerialRanges": { "type": "array" },
+        "issuingAuthority": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "publicationDate": { "type": "string", "maxLength": 32 },
+        "sourceUrl": { "type": "string", "minLength": 8, "maxLength": 500 },
+        "evidenceNotes": { "type": "string", "maxLength": 2000 },
+        "officialDescription": { "type": "string", "minLength": 10, "maxLength": 4000 },
+        "recommendedAction": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["draft", "pending_verification", "verified", "published", "withdrawn", "rejected"] },
+        "verificationStatus": { "type": "string", "enum": ["pending", "verified", "rejected"] },
+        "isSeedData": { "type": "boolean" },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "verifiedByUid": { "type": "string", "maxLength": 128 },
+        "lastReviewedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "noticeCode",
+        "title",
+        "productName",
+        "brand",
+        "category",
+        "affectedModels",
+        "affectedBatches",
+        "affectedSerialRanges",
+        "issuingAuthority",
+        "publicationDate",
+        "sourceUrl",
+        "officialDescription",
+        "recommendedAction",
+        "status",
+        "verificationStatus",
+        "isSeedData",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OfficialSource": {
+      "title": "OfficialSource",
+      "description": "Registry of verified official product safety authorities and provenance metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "shortCode": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "jurisdiction": { "type": "string", "maxLength": 80 },
+        "officialUrl": { "type": "string", "maxLength": 500 },
+        "ingestionMode": { "type": "string", "enum": ["manual_import", "verified_feed"] },
+        "lastSyncedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "shortCode", "jurisdiction", "officialUrl", "ingestionMode", "updatedAt"]
+    },
+    "ProductMatch": {
+      "title": "ProductMatch",
+      "description": "Deterministic rule-based match record linking a user product to a verified recall notice.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "noticeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "matchStatus": { "type": "string", "enum": ["confirmed_match", "potential_match", "no_match"] },
+        "matchingRule": { "type": "string", "maxLength": 120 },
+        "matchingIdentifiers": { "type": "array" },
+        "evidence": { "type": "string", "maxLength": 1000 },
+        "algorithmVersion": { "type": "string", "maxLength": 32 },
+        "evaluatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "productId", "noticeId", "matchStatus", "matchingRule", "matchingIdentifiers", "evidence", "algorithmVersion", "evaluatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Idempotent safety alert notification delivered to a product owner.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "noticeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dedupeKey": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "matchStatus": { "type": "string", "enum": ["confirmed_match", "potential_match", "warranty_expiring"] },
+        "title": { "type": "string", "maxLength": 200 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "deliveryChannel": { "type": "string", "enum": ["in_app", "email_and_in_app"] },
+        "deliveryStatus": { "type": "string", "enum": ["delivered", "pending_email", "failed"] },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "productId", "noticeId", "dedupeKey", "matchStatus", "title", "message", "deliveryChannel", "deliveryStatus", "isRead", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative audit log recording notice verification, publication, and role updates.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetType": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "action", "targetType", "targetId", "summary", "createdAt"]
+    },
+    "CyberPassport": {
+      "title": "CyberPassport",
+      "description": "Software component registry, firmware version, SBOM inventory, advisories, and end-of-support metadata linked to a user Vault product.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "firmwareVersion": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "osOrRuntime": { "type": "string", "maxLength": 120 },
+        "supportEndDate": { "type": "string", "maxLength": 32 },
+        "sbomFormat": { "type": "string", "enum": ["manual", "cyclonedx_json", "spdx_json"] },
+        "sbomDocumentTitle": { "type": "string", "maxLength": 200 },
+        "components": { "type": "array" },
+        "dependencies": { "type": "array" },
+        "advisories": { "type": "array" },
+        "updateHistory": { "type": "array" },
+        "reviewStatus": { "type": "string", "enum": ["pending_review", "verified", "rejected"] },
+        "reviewerNotes": { "type": "string", "maxLength": 1000 },
+        "reviewedByUid": { "type": "string", "maxLength": 128 },
+        "provenance": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "productId", "productName", "brand", "firmwareVersion", "sbomFormat", "components", "dependencies", "advisories", "updateHistory", "reviewStatus", "provenance", "createdAt", "updatedAt"]
+    },
+    "RegulatorySource": {
+      "title": "RegulatorySource",
+      "description": "Registry of official regulatory authorities across jurisdictions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "shortCode": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "jurisdiction": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "officialUrl": { "type": "string", "minLength": 8, "maxLength": 500 },
+        "coverageNotes": { "type": "string", "maxLength": 1000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "shortCode", "jurisdiction", "officialUrl", "coverageNotes", "updatedAt"]
+    },
+    "RegulatoryDocument": {
+      "title": "RegulatoryDocument",
+      "description": "Versioned regulatory document with category mappings and human review status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "regCode": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "title": { "type": "string", "minLength": 4, "maxLength": 200 },
+        "sourceId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "sourceName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "jurisdiction": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "applicableCategories": { "type": "array" },
+        "status": { "type": "string", "enum": ["draft", "under_review", "approved", "superseded"] },
+        "currentVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "versions": { "type": "array" },
+        "reviewerUid": { "type": "string", "maxLength": 128 },
+        "approvedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "regCode", "title", "sourceId", "sourceName", "jurisdiction", "applicableCategories", "status", "currentVersion", "versions", "updatedAt", "createdAt"]
+    },
+    "RegulatoryObligation": {
+      "title": "RegulatoryObligation",
+      "description": "Owner-tracked compliance obligation mapped to a regulation and product category.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "documentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "regCode": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "dueDate": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["not_started", "in_progress", "evidence_ready", "approved"] },
+        "evidenceNotes": { "type": "string", "maxLength": 2000 },
+        "assigneeLabel": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "documentId", "regCode", "title", "category", "dueDate", "status", "evidenceNotes", "updatedAt", "createdAt"]
+    },
+    "ProductRequirement": {
+      "title": "ProductRequirement",
+      "description": "Engineering, safety, cyber, or regulatory requirement linked to a product and BOM components.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reqCode": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "description": { "type": "string", "minLength": 2, "maxLength": 2000 },
+        "reqType": { "type": "string", "enum": ["safety", "cyber", "regulatory", "functional", "reliability"] },
+        "status": { "type": "string", "enum": ["draft", "in_review", "approved", "superseded"] },
+        "priority": { "type": "string", "enum": ["critical", "high", "standard"] },
+        "linkedRegDocId": { "type": "string", "maxLength": 128 },
+        "linkedBomIds": { "type": "array" },
+        "testEvidenceRef": { "type": "string", "maxLength": 300 },
+        "reviewerUid": { "type": "string", "maxLength": 128 },
+        "reviewerNotes": { "type": "string", "maxLength": 1000 },
+        "provenance": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "productId", "reqCode", "title", "description", "reqType", "status", "priority", "linkedBomIds", "provenance", "createdAt", "updatedAt"]
+    },
+    "BomNode": {
+      "title": "BomNode",
+      "description": "Multi-level Bill of Materials node (assembly, subassembly, component, firmware) linked to a Vault product.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "partNumber": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "revision": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "nodeType": { "type": "string", "enum": ["assembly", "subassembly", "component", "firmware", "packaging"] },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "supplierName": { "type": "string", "maxLength": 120 },
+        "lifecycleState": { "type": "string", "enum": ["active", "nrnd", "eol", "single_source_risk"] },
+        "cyberComponentId": { "type": "string", "maxLength": 128 },
+        "specNotes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "productId", "partNumber", "revision", "name", "nodeType", "quantity", "unit", "lifecycleState", "createdAt", "updatedAt"]
+    },
+    "EngineeringChangeOrder": {
+      "title": "EngineeringChangeOrder",
+      "description": "Engineering change order tracking BOM/requirement modifications, deterministic impact analysis, and human approval.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ecoNumber": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "reason": { "type": "string", "minLength": 2, "maxLength": 2000 },
+        "severity": { "type": "string", "enum": ["major", "minor", "safety_critical"] },
+        "status": { "type": "string", "enum": ["draft", "impact_analyzed", "approved", "implemented", "rejected"] },
+        "targetBomIds": { "type": "array" },
+        "targetRequirementIds": { "type": "array" },
+        "impactSummary": { "type": "string", "maxLength": 2000 },
+        "reviewerUid": { "type": "string", "maxLength": 128 },
+        "reviewerNotes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "productId", "ecoNumber", "title", "reason", "severity", "status", "targetBomIds", "targetRequirementIds", "impactSummary", "createdAt", "updatedAt"]
+    },
+    "AiWorkspaceRecord": {
+      "title": "AiWorkspaceRecord",
+      "description": "User-saved AI intelligence artifacts, deep research briefs, calibrated decisions, document analyses, and supply chain Geo Hub markers.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recordType": { "type": "string", "enum": ["decision", "deep_research", "document_analysis", "map_hub", "semantic_search", "creative_asset"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "payloadJson": { "type": "string", "minLength": 2, "maxLength": 25000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "recordType", "title", "summary", "payloadJson", "createdAt", "updatedAt"]
+    },
+    "ComplianceAuditEntry": {
+      "title": "ComplianceAuditEntry",
+      "description": "Immutable owner-scoped compliance audit trail for inventory batch imports, product edits, and recall scans.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventType": { "type": "string", "enum": ["batch_import", "product_created", "product_modified", "product_deleted", "recall_check", "alert_dispatched"] },
+        "productId": { "type": "string", "maxLength": 128 },
+        "productName": { "type": "string", "maxLength": 160 },
+        "batchOrLot": { "type": "string", "maxLength": 100 },
+        "itemCount": { "type": "number" },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "actorUid", "eventType", "summary", "timestamp"]
+    },
+    "EvidenceRecord": {
+      "title": "EvidenceRecord",
+      "description": "User-attached verification evidence records with SHA-256 digests, document types, expiry windows, and reviewer sign-off status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "docType": {
+          "type": "string",
+          "enum": ["test_lab_report", "conformity_declaration", "warranty_receipt", "manual_spec", "safety_certificate", "inspection_photo", "other"]
+        },
+        "verificationState": {
+          "type": "string",
+          "enum": ["uploaded_unverified", "under_review", "human_verified", "rejected"]
+        },
+        "fileName": { "type": "string", "maxLength": 240 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "fileSizeBytes": { "type": "number" },
+        "sha256Digest": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "sourceUrl": { "type": "string", "maxLength": 500 },
+        "issuerName": { "type": "string", "maxLength": 160 },
+        "issuedAt": { "type": "string", "maxLength": 32 },
+        "expiresAt": { "type": "string", "maxLength": 32 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "reviewerUid": { "type": "string", "maxLength": 128 },
+        "reviewerNotes": { "type": "string", "maxLength": 1000 },
+        "verifiedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "productId", "title", "docType", "verificationState", "sha256Digest", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "User account non-PII metadata and locked role."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII and notification preferences owned by the user."
+    },
+    "/users/{userId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "User-owned registered products in My Vault."
+    },
+    "/users/{userId}/lifecycleEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/ProductLifecycleEvent" },
+      "description": "User-owned product lifecycle timeline events."
+    },
+    "/users/{userId}/recallActions/{actionId}": {
+      "schema": { "$ref": "#/entities/RecallActionRecord" },
+      "description": "Private recall action tracker records per product and notice."
+    },
+    "/users/{userId}/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/ProductMatch" },
+      "description": "Deterministic safety match evaluations per user product."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Deduplicated in-app safety alert notifications per user."
+    },
+    "/publicPassports/{shareId}": {
+      "schema": { "$ref": "#/entities/PublicProductPassport" },
+      "description": "Owner-consented privacy-sanitized product passport views accessible by unguessable shareId."
+    },
+    "/notices/{noticeId}": {
+      "schema": { "$ref": "#/entities/RecallNotice" },
+      "description": "Official and seed product recall notices (published notices publicly readable)."
+    },
+    "/sources/{sourceId}": {
+      "schema": { "$ref": "#/entities/OfficialSource" },
+      "description": "Official data source registry."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable administrative action log."
+    },
+    "/users/{userId}/cyberPassports/{cyberId}": {
+      "schema": { "$ref": "#/entities/CyberPassport" },
+      "description": "Product cyber passport records owned by the user."
+    },
+    "/users/{userId}/regulatoryObligations/{obligationId}": {
+      "schema": { "$ref": "#/entities/RegulatoryObligation" },
+      "description": "User-owned compliance obligation tracker entries."
+    },
+    "/regulatorySources/{sourceId}": {
+      "schema": { "$ref": "#/entities/RegulatorySource" },
+      "description": "Official regulatory sources across jurisdictions."
+    },
+    "/regulatoryDocuments/{docId}": {
+      "schema": { "$ref": "#/entities/RegulatoryDocument" },
+      "description": "Versioned regulatory documents and approvals."
+    },
+    "/users/{userId}/requirements/{reqId}": {
+      "schema": { "$ref": "#/entities/ProductRequirement" },
+      "description": "Owner-scoped engineering and safety requirements linked to Vault products."
+    },
+    "/users/{userId}/bomNodes/{bomId}": {
+      "schema": { "$ref": "#/entities/BomNode" },
+      "description": "Multi-level Bill of Materials nodes owned by the user."
+    },
+    "/users/{userId}/engineeringChanges/{ecoId}": {
+      "schema": { "$ref": "#/entities/EngineeringChangeOrder" },
+      "description": "Engineering Change Orders and impact analysis records."
+    },
+    "/users/{userId}/aiWorkspaceRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/AiWorkspaceRecord" },
+      "description": "Saved AI decisions, deep research reports, document analyses, and Geo Supply Chain hubs owned by the user."
+    },
+    "/users/{userId}/complianceAuditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ComplianceAuditEntry" },
+      "description": "Immutable compliance audit trail tracking batch imports, modifications, and recall check timestamps."
+    },
+    "/users/{userId}/evidenceRecords/{evidenceId}": {
+      "schema": { "$ref": "#/entities/EvidenceRecord" },
+      "description": "Structured evidence attachments with SHA-256 checksums and tiered reviewer verification states."
+    }
+  }
+}
